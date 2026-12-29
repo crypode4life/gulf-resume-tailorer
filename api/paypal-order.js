@@ -6,6 +6,12 @@ const { cfg, redis, paypal, newKey, maskEmail } = require('./_lib.js');
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const { action, orderID } = req.body || {};
+  // P06 temporary suspension: stop new sales before any provider calls.
+  // Keep capture/recovery for previously created orders unchanged.
+  if (action === 'create') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(503).json({ error: 'sales_suspended', message: 'New purchases are temporarily paused. Existing payment recovery remains available.' });
+  }
   const c = cfg();
 
   try {

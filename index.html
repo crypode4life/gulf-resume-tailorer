@@ -302,6 +302,11 @@
 <section class="tool-section">
   <div class="container">
 
+    <aside id="p06SuspensionNotice" class="license-card" role="status">
+      <h2>Temporarily paused</h2>
+      <p>AI generation and new purchases are temporarily paused. Your existing licence is preserved. For help with an existing payment, contact <a href="mailto:crypode4life@gmail.com">crypode4life@gmail.com</a> with your PayPal receipt.</p>
+      <p lang="ar" dir="rtl">تم إيقاف إنشاء المحتوى والمشتريات الجديدة مؤقتًا. ترخيصك الحالي محفوظ. للمساعدة بشأن دفعة سابقة، تواصل معنا عبر البريد الإلكتروني أعلاه مع إيصال PayPal.</p>
+    </aside>
     <div id="licenseCard" class="license-card"></div>
     <div class="tool-grid">
       <div class="tool-card">
@@ -354,7 +359,7 @@
             <textarea id="extraNotes" placeholder="Achievements or facts not in your CV, e.g. 'Led a team of 12 engineers', 'Cut costs by 18% in 2024'..."></textarea>
             <span class="hint">The AI only uses facts from your CV and these notes. It never invents experience.</span>
           </div>
-          <button class="btn-primary" id="analyseBtn" onclick="JobAgent.analyse()">🎯 Analyse My Match</button>
+          <button class="btn-primary" id="analyseBtn" disabled aria-describedby="p06SuspensionNotice" onclick="JobAgent.analyse()">🎯 Analyse My Match</button>
           <p class="cost-note">Analysis uses 1 of your monthly generations; each document uses 1 more.</p>
         </div>
 
@@ -397,7 +402,7 @@
             <label for="offerConcerns">Anything you're unsure about? <span class="opt">optional</span></label>
             <textarea id="offerConcerns" placeholder="E.g. 'Is the notice period normal?', 'What does clause 9 mean?', 'Is the housing allowance included in my gratuity?'"></textarea>
           </div>
-          <button class="btn-primary" onclick="OfferReview.review()">📑 Review My Offer</button>
+          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="OfferReview.review()">📑 Review My Offer</button>
           <p class="cost-note">Uses 1 of your monthly generations. An educational explanation, not legal advice.</p>
         </div>
 
@@ -436,7 +441,7 @@
             <label>Target Role</label>
             <input type="text" id="targetRole" placeholder="e.g., Project Manager">
           </div>
-          <button class="btn-primary" onclick="generateResume()">📄 Generate Resume</button>
+          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="generateResume()">📄 Generate Resume</button>
         </div>
 
         <div id="coverForm" style="display:none;">
@@ -460,7 +465,7 @@
             <label>Your Background</label>
             <textarea id="coverBackground" placeholder="Relevant skills and experience..."></textarea>
           </div>
-          <button class="btn-primary" onclick="generateCoverLetter()">✍️ Generate Cover Letter</button>
+          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="generateCoverLetter()">✍️ Generate Cover Letter</button>
         </div>
         </div>
       </div>
@@ -523,9 +528,9 @@ const CrypodeLicense = (() => {
     }
     const price = S.cfg && Number(S.cfg.price) > 0 ? `<div class="license-price">$${esc(S.cfg.price)}<small>${L.once}</small></div>` : '';
     el.className = 'license-card';
-    el.innerHTML = `<div class="lc-locked"><h3>${L.title}</h3><p>${L.body}</p>
+    el.innerHTML = `<div class="lc-locked"><h3>${L.have}</h3>
       <div class="license-cols">
-        <div>${price}<div id="paypal-buttons"></div></div>
+        <!-- New sales are suspended; existing-licence controls remain available. -->
         <div><div class="license-sub">${L.have}</div>
           <div class="license-row">
             <input id="licenseInput" type="text" autocomplete="off" spellcheck="false" placeholder="${L.ph}" value="${esc(S.key)}">
@@ -535,7 +540,7 @@ const CrypodeLicense = (() => {
       <div class="license-msg" id="licenseMsg"></div></div>`;
     document.getElementById('licenseInput').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
     if (text) msg(text, isErr);
-    mountPayPal();
+    // New PayPal checkout is intentionally not mounted while suspended.
   }
 
   function loadSdk() {
@@ -612,6 +617,7 @@ const CrypodeLicense = (() => {
   }
 
   async function mountPayPal() {
+    return; // P06 sales suspension; retain callbacks below for reference/recovery.
     const box = document.getElementById('paypal-buttons'); if (!box) return;
     try {
       const paypal = await loadSdk();
@@ -667,17 +673,12 @@ const CrypodeLicense = (() => {
     return false;
   }
   function requireUnlocked() {
-    if (S.valid) return true;
-    if (S.justBought) return true;
-    render(t().needed, true); card().scrollIntoView({ behavior: 'smooth', block: 'center' }); return false;
+    document.getElementById('p06SuspensionNotice').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return false;
   }
 
   async function init() {
-    try { S.cfg = await (await fetch('/api/verify-license')).json(); } catch (e) { S.cfg = null; }
     S.key = load();
-    if (S.key) {
-      try { const res = await verify(S.key); S.valid = !!res.valid; S.info = res; if (!res.valid && res.reason !== 'server_unreachable') { save(null); S.key = null; } } catch (e) {}
-    }
     render();
   }
 
