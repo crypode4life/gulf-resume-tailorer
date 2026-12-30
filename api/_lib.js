@@ -1,9 +1,11 @@
 // api/_lib.js — shared helpers (files starting with _ are not public endpoints on Vercel)
 const crypto = require('crypto');
+const { savedTerms, ended } = require('./_offer.js');
+const { database, paypalMode } = require('./_live.js');
 
 // ── Config (Vercel environment variables) ──
 const cfg = () => ({
-  env: process.env.PAYPAL_ENV === 'live' ? 'live' : 'sandbox',
+  env: paypalMode(process.env),
   clientId: process.env.PAYPAL_CLIENT_ID || '',
   secret: process.env.PAYPAL_CLIENT_SECRET || '',
   product: (process.env.PRODUCT_CODE || '').toLowerCase(),          // resume | bank | gratuity
@@ -15,8 +17,7 @@ const cfg = () => ({
 
 // ── Upstash Redis over REST (no npm packages needed) ──
 async function redis(...command) {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const { url, token } = database(process.env);
   if (!url || !token) throw new Error('Database not configured');
   const r = await fetch(url, {
     method: 'POST',
@@ -80,7 +81,9 @@ async function checkLicense(key) {
   if (lic.revoked) return { valid: false, reason: 'disabled' };
   const { accepted } = cfg();
   if (accepted.length && !accepted.includes(lic.product)) return { valid: false, reason: 'wrong_product' };
-  return { valid: true, product: lic.product, email: lic.email || '', created: lic.created || null, key };
+  const terms = savedTerms(lic);
+  if (ended(terms, new Date())) return { valid: false, reason: 'expired' };
+  return { valid: true, product: lic.product, email: lic.email || '', created: lic.created || null, key, ...terms };
 }
 
 function maskEmail(e) {

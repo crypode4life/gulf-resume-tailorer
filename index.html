@@ -302,6 +302,7 @@
 <section class="tool-section">
   <div class="container">
 
+    <!-- Shown, with the buttons off, until the server confirms that the tool is switched on. -->
     <aside id="p06SuspensionNotice" class="license-card" role="status">
       <h2>Temporarily paused</h2>
       <p>AI generation and new purchases are temporarily paused. Your existing licence is preserved. For help with an existing payment, contact <a href="mailto:crypode4life@gmail.com">crypode4life@gmail.com</a> with your PayPal receipt.</p>
@@ -359,8 +360,8 @@
             <textarea id="extraNotes" placeholder="Achievements or facts not in your CV, e.g. 'Led a team of 12 engineers', 'Cut costs by 18% in 2024'..."></textarea>
             <span class="hint">The AI only uses facts from your CV and these notes. It never invents experience.</span>
           </div>
-          <button class="btn-primary" id="analyseBtn" disabled aria-describedby="p06SuspensionNotice" onclick="JobAgent.analyse()">🎯 Analyse My Match</button>
-          <p class="cost-note">Analysis uses 1 of your monthly generations; each document uses 1 more.</p>
+          <button class="btn-primary" id="analyseBtn" data-ai-button disabled aria-describedby="p06SuspensionNotice" onclick="JobAgent.analyse()">🎯 Analyse My Match</button>
+          <p class="cost-note">Analysis uses 1 generation from your allowance; each document uses 1 more.</p>
         </div>
 
         <!-- ═════ REVIEW A JOB OFFER ═════ -->
@@ -402,8 +403,8 @@
             <label for="offerConcerns">Anything you're unsure about? <span class="opt">optional</span></label>
             <textarea id="offerConcerns" placeholder="E.g. 'Is the notice period normal?', 'What does clause 9 mean?', 'Is the housing allowance included in my gratuity?'"></textarea>
           </div>
-          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="OfferReview.review()">📑 Review My Offer</button>
-          <p class="cost-note">Uses 1 of your monthly generations. An educational explanation, not legal advice.</p>
+          <button class="btn-primary" data-ai-button disabled aria-describedby="p06SuspensionNotice" onclick="OfferReview.review()">📑 Review My Offer</button>
+          <p class="cost-note">Uses 1 generation from your allowance. An educational explanation, not legal advice.</p>
         </div>
 
         <!-- ═════ BUILD FROM SCRATCH ═════ -->
@@ -441,7 +442,7 @@
             <label>Target Role</label>
             <input type="text" id="targetRole" placeholder="e.g., Project Manager">
           </div>
-          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="generateResume()">📄 Generate Resume</button>
+          <button class="btn-primary" data-ai-button disabled aria-describedby="p06SuspensionNotice" onclick="generateResume()">📄 Generate Resume</button>
         </div>
 
         <div id="coverForm" style="display:none;">
@@ -465,7 +466,7 @@
             <label>Your Background</label>
             <textarea id="coverBackground" placeholder="Relevant skills and experience..."></textarea>
           </div>
-          <button class="btn-primary" disabled aria-describedby="p06SuspensionNotice" onclick="generateCoverLetter()">✍️ Generate Cover Letter</button>
+          <button class="btn-primary" data-ai-button disabled aria-describedby="p06SuspensionNotice" onclick="generateCoverLetter()">✍️ Generate Cover Letter</button>
         </div>
         </div>
       </div>
@@ -493,22 +494,39 @@ const CrypodeLicense = (() => {
   let S = { key: null, valid: false, info: null, cfg: null, justBought: false, sdk: null };
 
   const T = {
-    en: { title: 'Unlock this premium tool', body: 'One-time payment, with up to 60 AI generations every month (about 15 full job applications). Pay securely with PayPal or card and the tool unlocks instantly.', once: 'one-time', have: 'Already purchased?', ph: 'CRY-XXX-XXXX-XXXX-XXXX', unlock: 'Unlock', checking: 'Checking…', processing: 'Confirming your payment…', ok: '✓ Unlocked', change: 'Use a different key',
+    en: { title: 'Unlock this premium tool', body: 'One payment gives you 60 AI generations (about 15 full job applications), up to 15 a day, valid for 12 months from purchase. It does not renew automatically. Pay securely with PayPal or card and the tool unlocks instantly.', once: '60 uses · 12 months', until: (n, d) => `${n} generations, valid until ${d}`, have: 'Already purchased?', ph: 'CRY-XXX-XXXX-XXXX-XXXX', unlock: 'Unlock', checking: 'Checking…', processing: 'Confirming your payment…', ok: '✓ Unlocked', change: 'Use a different key',
       thanks: 'Payment successful, thank you!', save: 'This is your licence key. Copy it and keep it somewhere safe; you\'ll need it to unlock the tool on another device or browser.', copy: 'Copy', copied: 'Copied ✓', cont: 'Start using the tool',
-      ppfail: 'PayPal couldn\'t load. Please refresh the page or turn off any ad-blocker.', payfail: 'The payment didn\'t go through. You have not been charged; please try again.', capfail: 'We couldn\'t confirm your payment. If you were charged, email crypode4life@gmail.com with your PayPal receipt and we\'ll send your key.',
-      bad: { invalid: 'That key wasn\'t recognised. Check it was copied exactly.', disabled: 'This licence has been disabled. Contact crypode4life@gmail.com.', wrong_product: 'This key is for a different Crypode tool.', server_unreachable: 'Couldn\'t reach the licence server. Try again in a moment.', missing: 'Please paste your licence key.' },
-      needed: 'Please unlock the tool first.' },
-    ar: { title: 'افتح هذه الأداة المميزة', body: 'دفعة واحدة، مع ما يصل إلى 30 استخدامًا للذكاء الاصطناعي كل شهر. ادفع بأمان عبر PayPal أو البطاقة وتُفتح الأداة فورًا.', once: 'مرة واحدة', have: 'اشتريت مسبقًا؟', ph: 'CRY-XXX-XXXX-XXXX-XXXX', unlock: 'فتح', checking: 'جارٍ التحقق…', processing: 'جارٍ تأكيد الدفع…', ok: '✓ مفعّل', change: 'استخدم مفتاحًا آخر',
+      ppfail: 'PayPal couldn\'t load. Please refresh the page or turn off any ad-blocker.', payfail: 'The payment didn\'t go through. You have not been charged; please try again.', capfail: 'We couldn\'t confirm your payment yet. Please don\'t pay again. Reload this page in a minute and we\'ll check it again. If your key still doesn\'t appear, email crypode4life@gmail.com with your PayPal receipt.',
+      bad: { invalid: 'That key wasn\'t recognised. Check it was copied exactly.', disabled: 'This licence has been disabled. Contact crypode4life@gmail.com.', expired: 'This licence has ended. Questions? Contact crypode4life@gmail.com.', wrong_product: 'This key is for a different Crypode tool.', server_unreachable: 'Couldn\'t reach the licence server. Try again in a moment.', missing: 'Please paste your licence key.' },
+      needed: 'Please unlock the tool first.', nosale: 'New purchases are paused for now. Existing licences work as usual.',
+      paid: 'Paid but didn\'t get a key?', ref: 'PayPal order reference', find: 'Find my licence', badref: 'Please enter the PayPal order reference (letters and numbers only).', keepref: 'Keep this payment reference: ',
+      rec: { order_not_found: 'PayPal doesn\'t recognise that reference. Email crypode4life@gmail.com with your PayPal receipt and we\'ll help.', payment_pending: 'PayPal is still reviewing this payment. Please try again later.', sales_suspended: 'This payment was not taken, so you have not been charged. New purchases are paused.', wrong_product: 'That payment is for a different Crypode tool.' } },
+    ar: { title: 'افتح هذه الأداة المميزة', body: 'دفعة واحدة تمنحك 60 استخدامًا للذكاء الاصطناعي (نحو 15 طلب توظيف كامل)، بحد أقصى 15 استخدامًا في اليوم، صالحة لمدة 12 شهرًا من تاريخ الشراء. لا تُجدَّد تلقائيًا. ادفع بأمان عبر PayPal أو البطاقة وتُفتح الأداة فورًا.', once: '60 استخدامًا · 12 شهرًا', until: (n, d) => `${n} استخدامًا، صالحة حتى ${d}`, have: 'اشتريت مسبقًا؟', ph: 'CRY-XXX-XXXX-XXXX-XXXX', unlock: 'فتح', checking: 'جارٍ التحقق…', processing: 'جارٍ تأكيد الدفع…', ok: '✓ مفعّل', change: 'استخدم مفتاحًا آخر',
       thanks: 'تم الدفع بنجاح، شكرًا لك!', save: 'هذا مفتاح الترخيص الخاص بك. انسخه واحفظه في مكان آمن، ستحتاجه لفتح الأداة على جهاز أو متصفح آخر.', copy: 'نسخ', copied: 'تم النسخ ✓', cont: 'ابدأ باستخدام الأداة',
-      ppfail: 'تعذر تحميل PayPal. يرجى تحديث الصفحة أو إيقاف مانع الإعلانات.', payfail: 'لم تتم عملية الدفع ولم يتم خصم أي مبلغ. يرجى المحاولة مرة أخرى.', capfail: 'تعذر تأكيد الدفع. إذا تم الخصم، راسلنا على crypode4life@gmail.com مع إيصال PayPal وسنرسل لك المفتاح.',
-      bad: { invalid: 'لم يتم التعرف على المفتاح. تأكد من نسخه بدقة.', disabled: 'تم تعطيل هذا الترخيص. تواصل مع crypode4life@gmail.com.', wrong_product: 'هذا المفتاح خاص بأداة أخرى من Crypode.', server_unreachable: 'تعذر الوصول إلى خادم التراخيص. حاول مرة أخرى.', missing: 'يرجى لصق مفتاح الترخيص.' },
-      needed: 'يرجى فتح الأداة أولاً.' }
+      ppfail: 'تعذر تحميل PayPal. يرجى تحديث الصفحة أو إيقاف مانع الإعلانات.', payfail: 'لم تتم عملية الدفع ولم يتم خصم أي مبلغ. يرجى المحاولة مرة أخرى.', capfail: 'لم نتمكن من تأكيد الدفع بعد. يرجى عدم الدفع مرة أخرى. أعد تحميل الصفحة بعد دقيقة وسنتحقق منه مجددًا. إذا لم يظهر المفتاح، راسلنا على crypode4life@gmail.com مع إيصال PayPal.',
+      bad: { invalid: 'لم يتم التعرف على المفتاح. تأكد من نسخه بدقة.', disabled: 'تم تعطيل هذا الترخيص. تواصل مع crypode4life@gmail.com.', expired: 'انتهت صلاحية هذا الترخيص. للاستفسار: crypode4life@gmail.com.', wrong_product: 'هذا المفتاح خاص بأداة أخرى من Crypode.', server_unreachable: 'تعذر الوصول إلى خادم التراخيص. حاول مرة أخرى.', missing: 'يرجى لصق مفتاح الترخيص.' },
+      needed: 'يرجى فتح الأداة أولاً.', nosale: 'المشتريات الجديدة متوقفة مؤقتًا. التراخيص الحالية تعمل كالمعتاد.',
+      paid: 'دفعت ولم يصلك المفتاح؟', ref: 'رقم طلب PayPal', find: 'ابحث عن ترخيصي', badref: 'يرجى إدخال رقم طلب PayPal (أحرف وأرقام فقط).', keepref: 'احتفظ بمرجع الدفع: ',
+      rec: { order_not_found: 'لم يتعرف PayPal على هذا الرقم. راسلنا على crypode4life@gmail.com مع إيصال PayPal وسنساعدك.', payment_pending: 'ما زال PayPal يراجع هذه الدفعة. يرجى المحاولة لاحقًا.', sales_suspended: 'لم يتم خصم هذه الدفعة. المشتريات الجديدة متوقفة مؤقتًا.', wrong_product: 'هذه الدفعة تخص أداة أخرى من Crypode.' } }
   };
   const t = () => T[(typeof currentLang !== 'undefined' && currentLang === 'ar') ? 'ar' : 'en'];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const card = () => document.getElementById('licenseCard');
+  // The server decides. No answer means paused.
+  const canUse = () => !!S.cfg && S.cfg.generation === true;
+  const canBuy = () => canUse() && S.cfg.sales === true;
+  function applyStatus() {
+    document.getElementById('p06SuspensionNotice').hidden = canUse();
+    document.querySelectorAll('[data-ai-button]').forEach(b => { b.disabled = !canUse(); canUse() ? b.removeAttribute('aria-describedby') : b.setAttribute('aria-describedby', 'p06SuspensionNotice'); });
+  }
+  // Only licences sold with their own terms carry these; older licences show nothing extra.
+  const terms = () => S.info && S.info.uses && S.info.expires ? t().until(S.info.uses, CrypodeUsage.fmt(S.info.expires.slice(0, 10), true)) : '';
   const save = k => { try { k ? localStorage.setItem(STORE, k) : localStorage.removeItem(STORE); } catch (e) {} };
   const load = () => { try { return localStorage.getItem(STORE); } catch (e) { return null; } };
+  // A payment reference is kept until its licence arrives, so a failed confirmation can be retried.
+  const PENDING = STORE + '_pending';
+  const savePending = id => { try { id ? localStorage.setItem(PENDING, id) : localStorage.removeItem(PENDING); } catch (e) {} };
+  const loadPending = () => { try { return localStorage.getItem(PENDING) || ''; } catch (e) { return ''; } };
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   function msg(text, isErr) { const m = document.getElementById('licenseMsg'); if (m) { m.textContent = text || ''; m.className = 'license-msg' + (isErr ? ' err' : ''); } }
@@ -522,25 +540,29 @@ const CrypodeLicense = (() => {
     }
     if (S.valid) {
       el.className = 'license-card unlocked';
-      el.innerHTML = `<span class="ok">${L.ok}<span class="who">${esc(S.info && S.info.email)}</span></span>
+      el.innerHTML = `<span class="ok">${L.ok}<span class="who">${esc([S.info && S.info.email, terms()].filter(Boolean).join(' · '))}</span></span>
         <button class="link" onclick="CrypodeLicense.reset()">${L.change}</button>`;
       return;
     }
     const price = S.cfg && Number(S.cfg.price) > 0 ? `<div class="license-price">$${esc(S.cfg.price)}<small>${L.once}</small></div>` : '';
     el.className = 'license-card';
-    el.innerHTML = `<div class="lc-locked"><h3>${L.have}</h3>
+    el.innerHTML = `<div class="lc-locked">${canBuy() ? `<h3>${L.title}</h3><p>${L.body}</p>${price}<div id="paypal-buttons" style="margin:14px 0 28px"></div>` : `<h3>${L.have}</h3>${canUse() ? `<p>${L.nosale}</p>` : ''}`}
       <div class="license-cols">
-        <!-- New sales are suspended; existing-licence controls remain available. -->
         <div><div class="license-sub">${L.have}</div>
           <div class="license-row">
             <input id="licenseInput" type="text" autocomplete="off" spellcheck="false" placeholder="${L.ph}" value="${esc(S.key)}">
             <button class="license-btn ghost" onclick="CrypodeLicense.submit()">${L.unlock}</button>
           </div></div>
+        <div><div class="license-sub">${L.paid}</div>
+          <div class="license-row">
+            <input id="paymentRef" type="text" autocomplete="off" spellcheck="false" aria-label="${L.ref}" placeholder="${L.ref}" value="${esc(loadPending())}">
+            <button class="license-btn ghost" onclick="CrypodeLicense.recover()">${L.find}</button>
+          </div></div>
       </div>
       <div class="license-msg" id="licenseMsg"></div></div>`;
     document.getElementById('licenseInput').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
     if (text) msg(text, isErr);
-    // New PayPal checkout is intentionally not mounted while suspended.
+    if (canBuy()) mountPayPal();
   }
 
   function loadSdk() {
@@ -565,7 +587,7 @@ const CrypodeLicense = (() => {
 
   function successHtml() {
     const L = t();
-    return `<div class="lc-success"><h3>${L.thanks}</h3><p style="margin-bottom:0">${L.save}</p>
+    return `<div class="lc-success"><h3>${L.thanks}</h3>${terms() ? `<p style="margin-bottom:8px">${esc(terms())}</p>` : ''}<p style="margin-bottom:0">${L.save}</p>
         <div class="license-keybox"><code id="licenseKeyText">${esc(S.key)}</code>
           <button class="license-btn ghost" onclick="CrypodeLicense.copy(this)">${L.copy}</button></div>
         <button class="license-btn buy" onclick="CrypodeLicense.done()">${L.cont}</button></div>`;
@@ -616,8 +638,29 @@ const CrypodeLicense = (() => {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  // Safe to repeat: the server returns the same licence for the same payment.
+  async function confirmPayment(orderID) {
+    msg(t().processing);
+    try {
+      const r = await post('/api/paypal-order', { action: 'capture', orderID }); const d = await r.json();
+      if (!d.license) {
+        // Not charged: forget the payment, so a later visit cannot charge it by surprise.
+        if (d.error === 'payment_declined' || d.error === 'sales_suspended') { savePending(null); return msg(t().rec[d.error] || t().payfail, true); }
+        const known = t().rec[d.error];
+        return msg((known || t().capfail) + ' ' + t().keepref + orderID, true);
+      }
+      S.key = d.license; S.valid = true; S.info = d; S.justBought = true; save(d.license); savePending(null);
+      // Let PayPal finish closing its window/overlay BEFORE we replace its button
+      setTimeout(finishPurchase, 0);
+    } catch (e) { msg(t().capfail + ' ' + t().keepref + orderID, true); }
+  }
+  function recover() {
+    const id = (document.getElementById('paymentRef').value || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{5,40}$/.test(id)) return msg(t().badref, true);
+    return confirmPayment(id);
+  }
+
   async function mountPayPal() {
-    return; // P06 sales suspension; retain callbacks below for reference/recovery.
     const box = document.getElementById('paypal-buttons'); if (!box) return;
     try {
       const paypal = await loadSdk();
@@ -629,14 +672,8 @@ const CrypodeLicense = (() => {
           if (!d.id) throw new Error(d.error || 'create failed'); return d.id;
         },
         onApprove: async (data) => {
-          msg(t().processing);
-          try {
-            const r = await post('/api/paypal-order', { action: 'capture', orderID: data.orderID }); const d = await r.json();
-            if (!d.license) throw new Error(d.error || 'no licence');
-            S.key = d.license; S.valid = true; S.info = { email: d.email }; S.justBought = true; save(d.license);
-            // Let PayPal finish closing its window/overlay BEFORE we replace its button
-            setTimeout(finishPurchase, 0);
-          } catch (e) { msg(t().capfail, true); }
+          savePending(data.orderID);
+          await confirmPayment(data.orderID);
         },
         onError: () => msg(t().payfail, true)
       });
@@ -673,17 +710,31 @@ const CrypodeLicense = (() => {
     return false;
   }
   function requireUnlocked() {
-    document.getElementById('p06SuspensionNotice').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return false;
+    if (!canUse()) { document.getElementById('p06SuspensionNotice').scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+    if (S.valid) return true;
+    render(t().needed, true); card().scrollIntoView({ behavior: 'smooth', block: 'center' }); return false;
   }
 
   async function init() {
     S.key = load();
     render();
+    try { S.cfg = await (await fetch('/api/verify-license')).json(); } catch (e) { S.cfg = null; }
+    applyStatus();
+    let problem = '';
+    if (S.key && !S.valid) {
+      try {
+        const res = await verify(S.key);
+        if (res.valid) { S.valid = true; S.info = res; }
+        else if (t().bad[res.reason] && res.reason !== 'server_unreachable') { save(null); S.key = null; problem = t().bad[res.reason]; }
+      } catch (e) {}
+    }
+    render(problem, true);
+    const pending = loadPending();
+    if (pending && !S.key) confirmPayment(pending);   // finish an interrupted purchase automatically
   }
 
   document.addEventListener('DOMContentLoaded', init);
-  return { submit, reset, render, copy, done, handleRejected, requireUnlocked, get key() { return S.key; } };
+  return { submit, recover, reset, render, copy, done, handleRejected, requireUnlocked, get key() { return S.key; } };
 })();
 </script>
 <script>
@@ -863,32 +914,45 @@ const CrypodePrint = (() => {
 /* ── Fair-use allowance messages ── */
 const CrypodeUsage = (() => {
   const isAr = () => typeof currentLang !== 'undefined' && currentLang === 'ar';
-  const fmt = d => { try { return new Date(d + 'T00:00:00Z').toLocaleDateString(isAr() ? 'ar-OM' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch (e) { return d; } };
+  const fmt = (d, withYear) => { try { return new Date(d + 'T00:00:00Z').toLocaleDateString(isAr() ? 'ar-OM' : 'en-GB', { day: 'numeric', month: 'long', ...(withYear && { year: 'numeric' }), timeZone: 'UTC' }); } catch (e) { return d; } };
   let last = null;
   // Returns a message if the request was refused for fair use, otherwise null
   function refused(result) {
+    const paused = {
+      licence_capacity: ['This licence has reached its limit for today. Please continue tomorrow. Questions? crypode4life@gmail.com', 'وصل هذا الترخيص إلى حده لليوم. يمكنك المتابعة غدًا. للاستفسار: crypode4life@gmail.com'],
+      temporarily_unavailable: ['Document generation is temporarily unavailable. Please try again later. If it continues, contact crypode4life@gmail.com.', 'خدمة إنشاء المستندات غير متاحة مؤقتًا. يرجى المحاولة لاحقًا. للمساعدة: crypode4life@gmail.com'],
+      generation_suspended: ['AI generation is temporarily paused. Your licence is preserved.', 'تم إيقاف إنشاء المحتوى مؤقتًا. ترخيصك محفوظ.'],
+      too_many_pages: [`This PDF has too many pages. The limit is ${result && result.limit}. Please upload only the pages that matter.`, `عدد صفحات الملف كبير. الحد الأقصى ${result && result.limit}. يرجى رفع الصفحات المهمة فقط.`],
+      unsupported_file: ['This file could not be read. Please upload a PDF, JPG, PNG, WebP or GIF, or paste the text instead.', 'تعذرت قراءة هذا الملف. يرجى رفع ملف PDF أو JPG أو PNG أو WebP أو GIF، أو لصق النص بدلًا من ذلك.']
+    }[result && result.error];
+    if (paused) return paused[isAr() ? 1 : 0];
     if (!result || result.error !== 'fair_use') return null;
     const ar = isAr(), email = 'crypode4life@gmail.com';
     if (result.scope === 'day') return ar
       ? `وصلت إلى الحد اليومي للاستخدام العادل (${result.limit} مرة في اليوم). يمكنك المتابعة غدًا. للاستفسار: ${email}`
       : `You've reached today's fair-use limit of ${result.limit} generations. You can continue tomorrow. Questions? ${email}`;
+    if (result.scope === 'total') return ar
+      ? `لقد استخدمت كامل رصيد هذا الترخيص (${result.limit} استخدامًا). لشراء ترخيص جديد، اختر "استخدم مفتاحًا آخر" أعلى الأداة. للاستفسار: ${email}`
+      : `You've used all ${result.limit} generations on this licence. To buy another, choose "Use a different key" at the top of the tool. Questions? ${email}`;
     return ar
       ? `وصلت إلى حد الاستخدام العادل لهذا الشهر (${result.limit} مرة). يتجدد في ${fmt(result.resets)}. تحتاج المزيد؟ راسلنا على ${email}`
       : `You've reached this month's fair-use limit of ${result.limit} generations. It resets on ${fmt(result.resets)}. Need more? Email ${email}`;
   }
   function remember(result) { last = result && result.crypode_usage ? result.crypode_usage : null; }
-  // Small heads-up at the top of the results once 5 or fewer remain
+  // Balance at the top of the results: always for a fixed total, otherwise once 5 or fewer remain this month
   function note() {
     if (!last) return;
-    const left = last.limit - last.used; if (left > 5) return;
+    const left = last.limit - last.used; if (left > 5 && !last.expires) return;
     const box = document.getElementById('resultsContainer'); if (!box) return;
     const ar = isAr();
-    const text = left <= 0
+    const text = last.expires
+      ? (ar ? `متبقٍ ${left} من ${last.limit} استخدامًا، صالحة حتى ${fmt(last.expires, true)}.` : `${left} of ${last.limit} generations left, valid until ${fmt(last.expires, true)}.`)
+      : left <= 0
       ? (ar ? `هذا آخر استخدام متاح هذا الشهر. يتجدد في ${fmt(last.resets)}.` : `That was your last generation this month. Your allowance resets on ${fmt(last.resets)}.`)
       : (ar ? `متبقٍ ${left} من ${last.limit} هذا الشهر.` : `${left} of ${last.limit} generations left this month.`);
     box.insertAdjacentHTML('afterbegin', `<p class="usage-note">${text}</p>`);
   }
-  return { refused, remember, note };
+  return { refused, remember, note, fmt };
 })();
 </script>
 <script>
@@ -992,6 +1056,7 @@ const JobAgent = (() => {
   /* ── talking to the AI ── */
   const RULES = (lang, country) => `RULES (follow strictly):
 - Use ONLY facts found in the candidate's CV and notes. Never invent employers, job titles, dates, qualifications, certifications, numbers, tools or achievements.
+- Never calculate the candidate's total years of experience. State a number of years only if the CV or notes state it; otherwise give the start date.
 - Never output placeholders such as [Company Name], [X], [Date], [Your Name] or "Insert...". If a detail is missing, leave it out or write around it.
 - Never claim a skill or experience the CV doesn't show. Where the job asks for something the candidate lacks, leave it out of the documents.
 - Write for the ${country} job market, in a professional Gulf business tone. Write in ${lang}${lang === 'English' ? ' with British spelling' : ''}.
@@ -1002,8 +1067,9 @@ const JobAgent = (() => {
   async function ask(prompt, { file, maxTokens } = {}) {
     const response = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt, license: CrypodeLicense.key, max_tokens: maxTokens, file: file ? { type: file.type, data: file.data } : undefined }) });
-    if (response.status === 413) throw { user: 'Your CV and the job advert together are too long. Please shorten the advert to the main requirements.' };
-    let result; try { result = await response.json(); } catch (e) { throw { user: 'The request took too long. Please try again.' }; }
+    let result = null; try { result = await response.json(); } catch (e) {}
+    if (response.status === 413 && !(result && result.error === 'too_many_pages')) throw { user: 'Your document and text together are too long. Please shorten them or upload fewer pages.' };
+    if (!result) throw { user: 'The request took too long. Please try again.' };
     if (CrypodeLicense.handleRejected(response.status, result)) throw { user: 'Please unlock the tool with your licence key first.' };
     const fu = CrypodeUsage.refused(result); if (fu) throw { user: fu };
     CrypodeUsage.remember(result);
@@ -1102,6 +1168,7 @@ Instructions:
 - ATS-friendly: standard headings (Professional Summary, Core Skills, Professional Experience, Education, Certifications, Languages; include only sections with content), no tables or columns.
 - Bullets start with strong action verbs and keep any real figures from the CV.
 - Include personal details (nationality, visa status, driving licence, languages) only if they are in the CV.
+- If the candidate explains a career break, show it in date order as "**Career Break** (Month Year - Month Year)", using the end and start dates of the jobs either side, with one short neutral line. If there is a gap they have not explained, leave it as it is.
 - Format: first line "# Full Name", second line the contact details separated by " | ", then "## " section headings and "- " bullets. For each job use a line "**Job Title**, Company — Location (dates)".
 
 ${RULES(S.inputs.lang, S.inputs.country)}` },
@@ -1115,7 +1182,7 @@ ${jobBlock()}${notesBlock()}
 
 Produce exactly two parts, using these marker lines:
 === COVER LETTER ===
-A cover letter of 250-350 words. Address it to the named contact if the advert gives one, otherwise "Dear Hiring Manager". Name the role${S.analysis.company ? ' and ' + S.analysis.company : ''}. 3-4 paragraphs: why this role, the 2-3 most relevant achievements from the CV, what the candidate brings, and a polite close. Sign off with the candidate's name from the CV.
+A cover letter of 250-350 words, in whatever language it is written; aim for about 300 and never go below 250, by saying more about how the candidate's real experience fits this role, not by padding or inventing. Address it to the named contact if the advert gives one, otherwise "Dear Hiring Manager" or the usual formal equivalent in the language of the letter. Name the role${S.analysis.company ? ' and ' + S.analysis.company : ''}. 3-4 paragraphs: why this role, the 2-3 most relevant achievements from the CV, what the candidate brings, and a polite close. Sign off with the candidate's name from the CV.
 === RECRUITER MESSAGE ===
 First a LinkedIn connection note of at most 280 characters, then a blank line, then a slightly longer LinkedIn message of at most 120 words to the recruiter or hiring manager. No subject lines, no placeholders.
 
@@ -1342,7 +1409,10 @@ RULES (follow strictly):
 - Every amount and term must come from the document. If something isn't stated, use null or leave it out. Never guess or estimate amounts.
 - "package" lists monthly cash items only. Never include total or subtotal lines (such as "Total gross salary") as items. Convert an annual or weekly amount to monthly only if the document states it clearly, and say so in the note. Set is_basic true only for the basic salary.
 - Look for: contract type and duration, start date, job title, place of work, working hours and days, overtime, probation, notice period, annual leave, public holidays, sick leave, medical insurance, end-of-service benefits, bonus or commission, housing, transport, flights, schooling, relocation, repayment of training or relocation costs, non-compete, confidentiality, deductions or penalties, termination, governing law.
-- Watch points: flag clauses that are unusual, one-sided, vague or costly for the employee (for example cost-repayment clauses, broad non-competes, purely discretionary bonuses, unpaid overtime, a low basic salary within the package, unclear end-of-service terms). Use "info" for neutral but important points. Order by importance.
+- Watch points: flag clauses that are unusual, one-sided, vague or costly for the employee (for example cost-repayment clauses, broad non-competes, purely discretionary bonuses, unpaid overtime, a low basic salary within the package, unclear end-of-service terms). Use "high" when the employee could owe an open-ended or unclear sum, or when a term clearly favours the employer over the employee (such as a longer notice period for the employee). Use "info" for neutral but important points. Do not raise a clear, balanced term as a concern. Order by importance.
+- If the document doesn't mention end-of-service benefits, or doesn't say how overtime is paid, give each missing item its own watch point, at least "medium".
+- Where a high or medium watch point concerns notice, working hours, overtime, end-of-service benefits, deductions or cost repayment, use its second sentence to suggest checking how it compares with the labour law of ${C}, or asking the Ministry of Labour.
+- In answers_to_concerns, start each answer with the direct answer in one sentence, then the reason.
 - Keep the whole answer compact: summary at most 3 sentences; at most 12 key_terms; at most 8 watch_points, each explanation at most 2 sentences; quotes at most 15 words; at most 8 not_mentioned items; 4-6 questions_to_ask; answers_to_concerns at most 120 words. Prioritise what matters most to the employee.
 - This is an educational explanation, not legal advice. Never state that a clause is legal or illegal and never cite labour-law article numbers. Where relevant, suggest checking how a term compares with the labour law of ${C}, or asking the Ministry of Labour.
 - Never speculate about visa or residency matters beyond what the document says.`;
