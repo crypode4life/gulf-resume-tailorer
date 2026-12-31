@@ -232,6 +232,7 @@
   .agent-actions .btn-primary, .agent-actions .btn-ghost-sm { flex: 1 1 120px; margin: 0; }
   .btn-ghost-sm { background: transparent; color: var(--gold); border: 1px solid rgba(201,168,76,0.5); padding: 11px 14px; font-family: inherit; font-size: 0.75rem; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; cursor: pointer; border-radius: 2px; }
   .btn-ghost-sm:hover { background: rgba(201,168,76,0.08); }
+  .btn-primary:disabled, .btn-ghost-sm:disabled { opacity: .5; cursor: default; }
   .app-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(201,168,76,0.12); }
   .app-bar button { background: none; border: 0; color: var(--text-muted); font-family: inherit; font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
   .app-bar button:hover { color: var(--gold); }
@@ -515,9 +516,13 @@ const CrypodeLicense = (() => {
   // The server decides. No answer means paused.
   const canUse = () => !!S.cfg && S.cfg.generation === true;
   const canBuy = () => canUse() && S.cfg.sales === true;
+  // One AI request at a time, so a second click cannot use a second use.
+  let working = false;
+  const begin = () => { if (working) return false; working = true; applyStatus(); return true; };
+  const end = () => { working = false; applyStatus(); };
   function applyStatus() {
     document.getElementById('p06SuspensionNotice').hidden = canUse();
-    document.querySelectorAll('[data-ai-button]').forEach(b => { b.disabled = !canUse(); canUse() ? b.removeAttribute('aria-describedby') : b.setAttribute('aria-describedby', 'p06SuspensionNotice'); });
+    document.querySelectorAll('[data-ai-button]').forEach(b => { b.disabled = !canUse() || working; canUse() ? b.removeAttribute('aria-describedby') : b.setAttribute('aria-describedby', 'p06SuspensionNotice'); });
   }
   // Only licences sold with their own terms carry these; older licences show nothing extra.
   const terms = () => S.info && S.info.uses && S.info.expires ? t().until(S.info.uses, CrypodeUsage.fmt(S.info.expires.slice(0, 10), true)) : '';
@@ -734,7 +739,7 @@ const CrypodeLicense = (() => {
   }
 
   document.addEventListener('DOMContentLoaded', init);
-  return { submit, recover, reset, render, copy, done, handleRejected, requireUnlocked, get key() { return S.key; } };
+  return { applyStatus, begin, end, submit, recover, reset, render, copy, done, handleRejected, requireUnlocked, get key() { return S.key; } };
 })();
 </script>
 <script>
@@ -765,6 +770,7 @@ const CrypodeLicense = (() => {
       return;
     }
 
+    if (!CrypodeLicense.begin()) return;
     document.getElementById('resultsContainer').innerHTML = '<p class="placeholder">Generating...</p>';
 
     try {
@@ -779,7 +785,7 @@ const CrypodeLicense = (() => {
       displayResume(textContent.text); CrypodeUsage.note();
     } catch (e) {
       showError('Failed to generate resume');
-    }
+    } finally { CrypodeLicense.end(); }
   }
 
   async function generateCoverLetter() {
@@ -795,6 +801,7 @@ const CrypodeLicense = (() => {
       return;
     }
 
+    if (!CrypodeLicense.begin()) return;
     document.getElementById('resultsContainer').innerHTML = '<p class="placeholder">Generating...</p>';
 
     try {
@@ -809,7 +816,7 @@ const CrypodeLicense = (() => {
       displayCoverLetter(textContent.text); CrypodeUsage.note();
     } catch (e) {
       showError('Failed to generate cover letter');
-    }
+    } finally { CrypodeLicense.end(); }
   }
 
   let lastDoc = { text: '', filename: '' };
@@ -1114,6 +1121,7 @@ const JobAgent = (() => {
     if (S.cv && S.cv.restored && !S.cv.data && !S.cvText) return fail('Please upload your CV again (files aren\u2019t kept between visits).');
     if (S.cvText && S.cvText.length < 150) return fail('Your CV text looks too short. Please paste the full CV.');
     if (jobAd.length < 120) return fail('Please paste the full job advert, including the requirements.');
+    if (!CrypodeLicense.begin()) return;
     S.inputs = { jobAd, country: $('jobCountry').value, lang: $('docLang').value, notes: $('extraNotes').value.trim() };
     S.analysis = null; S.docs = {}; S.err = ''; S.busy = { analyse: true }; render();
     const needText = !S.cvText;
@@ -1147,7 +1155,7 @@ Use at most 10 missing_keywords, most important first. Never invent facts about 
       delete a.cv_text;
       S.analysis = a; S.tab = 'cv';
     } catch (e) { S.err = e.user || 'Something went wrong. Please try again.'; }
-    S.busy = {}; save(); render(); CrypodeUsage.note();
+    S.busy = {}; CrypodeLicense.end(); save(); render(); CrypodeUsage.note();
   }
 
   /* ── step 2: documents ── */
@@ -1206,6 +1214,10 @@ Format in markdown:
 ${RULES(S.inputs.lang, S.inputs.country)}` }
   };
   async function generate(kind) {
+    if (!CrypodeLicense.begin()) return;
+    try { await write(kind); } finally { CrypodeLicense.end(); }
+  }
+  async function write(kind) {
     if (!CrypodeLicense.requireUnlocked() || !S.analysis) return;
     if (!S.cvText && !(S.cv && S.cv.data)) { S.err = 'Please upload your CV again (files aren\u2019t kept between visits).'; return render(); }
     S.tab = kind; S.busy[kind] = true; S.err = ''; render();
@@ -1214,8 +1226,9 @@ ${RULES(S.inputs.lang, S.inputs.country)}` }
     delete S.busy[kind]; save(); render(); CrypodeUsage.note();
   }
   async function generateAll() {
+    if (!CrypodeLicense.begin()) return;
     const todo = Object.keys(DOCS).filter(k => !S.docs[k]);
-    for (const k of todo) { await generate(k); if (S.err) break; }
+    try { for (const k of todo) { await write(k); if (S.err) break; } } finally { CrypodeLicense.end(); }
     S.tab = todo[0] || S.tab; render();
   }
 
@@ -1273,21 +1286,21 @@ ${RULES(S.inputs.lang, S.inputs.country)}` }
     else if (!S.docs[k]) {
       const remaining = Object.keys(DOCS).filter(x => !S.docs[x]).length;
       const weak = a.match_score < 35 && !Object.keys(S.docs).length;
-      h += `${weak ? `<div class="weak-note">⚠️ This is a weak match (${a.match_score}%). Tailored documents can’t add experience you don’t have, so you may get better results from a role closer to your background. You can still create them below.</div>` : ''}<div class="doc-empty">${esc(d.blurb)}<br><button class="btn-primary" onclick="JobAgent.generate('${k}')">${d.icon} Create ${d.label}</button>
-        ${remaining > 1 ? `<div style="margin-top:10px"><button class="btn-ghost-sm" onclick="JobAgent.generateAll()">Create all ${remaining} (uses ${remaining})</button></div>` : ''}</div>`;
+      h += `${weak ? `<div class="weak-note">⚠️ This is a weak match (${a.match_score}%). Tailored documents can’t add experience you don’t have, so you may get better results from a role closer to your background. You can still create them below.</div>` : ''}<div class="doc-empty">${esc(d.blurb)}<br><button class="btn-primary" data-ai-button onclick="JobAgent.generate('${k}')">${d.icon} Create ${d.label}</button>
+        ${remaining > 1 ? `<div style="margin-top:10px"><button class="btn-ghost-sm" data-ai-button onclick="JobAgent.generateAll()">Create all ${remaining} (uses ${remaining})</button></div>` : ''}</div>`;
     } else if (k === 'cover') {
       const c = splitCover(S.docs.cover);
       h += `<div class="sub-block"><h4>Cover letter</h4><div class="output-text cp-screen"${dir}>${CrypodePrint.md(c.letter)}</div>
           <div class="agent-actions"><button class="btn-primary" onclick="JobAgent.copy('cover','letter',this)">📋 Copy</button><button class="btn-ghost-sm" onclick="JobAgent.word('cover')">⬇️ Word</button><button class="btn-ghost-sm" onclick="JobAgent.print('cover')">🖨️ PDF</button></div></div>
         ${c.message ? `<div class="sub-block"><h4>LinkedIn message</h4><div class="output-text cp-screen"${dir}>${CrypodePrint.md(c.message)}</div>
           <div class="agent-actions"><button class="btn-primary" onclick="JobAgent.copy('cover','message',this)">📋 Copy message</button></div></div>` : ''}
-        <div class="agent-actions"><button class="btn-ghost-sm" onclick="JobAgent.generate('cover')">↻ Rewrite (uses 1)</button></div>`;
+        <div class="agent-actions"><button class="btn-ghost-sm" data-ai-button onclick="JobAgent.generate('cover')">↻ Rewrite (uses 1)</button></div>`;
     } else {
       h += `<div class="output-text cp-screen"${dir}>${CrypodePrint.md(S.docs[k])}</div>
-        <div class="agent-actions"><button class="btn-primary" onclick="JobAgent.copy('${k}',null,this)">📋 Copy</button><button class="btn-ghost-sm" onclick="JobAgent.word('${k}')">⬇️ Word</button><button class="btn-ghost-sm" onclick="JobAgent.print('${k}')">🖨️ PDF</button><button class="btn-ghost-sm" onclick="JobAgent.generate('${k}')">↻ Rewrite</button></div>`;
+        <div class="agent-actions"><button class="btn-primary" onclick="JobAgent.copy('${k}',null,this)">📋 Copy</button><button class="btn-ghost-sm" onclick="JobAgent.word('${k}')">⬇️ Word</button><button class="btn-ghost-sm" onclick="JobAgent.print('${k}')">🖨️ PDF</button><button class="btn-ghost-sm" data-ai-button onclick="JobAgent.generate('${k}')">↻ Rewrite</button></div>`;
     }
     h += `<div class="app-bar"><button onclick="JobAgent.newJob()">＋ Same CV, new job</button><button onclick="JobAgent.reset()">Start over</button></div>`;
-    box.innerHTML = h;
+    box.innerHTML = h; CrypodeLicense.applyStatus();
   }
   function tab(k) { S.tab = k; S.err = ''; save(); render(); }
   function newJob() { S.analysis = null; S.docs = {}; S.err = ''; $('jobAd').value = ''; $('extraNotes').value = ''; save(); render(); $('jobAd').focus(); }
@@ -1383,6 +1396,7 @@ const OfferReview = (() => {
     if (!S.file && !S.text) return fail('Please upload the offer or contract, or paste its text.');
     if (S.file && S.file.restored && !S.file.data && !S.text) return fail('Please upload the document again (files aren\u2019t kept between visits).');
     if (S.text && S.text.length < 150) return fail('The offer text looks too short. Please paste the full offer or contract.');
+    if (!CrypodeLicense.begin()) return;
     S.inputs = { country: $('offerCountry').value, lang: $('offerLang').value, concerns: $('offerConcerns').value.trim() };
     const C = S.inputs.country;
     S.result = null; S.err = ''; S.busy = true; render();
@@ -1421,7 +1435,7 @@ RULES (follow strictly):
       let r; try { r = JobAgent._parseJson(raw); } catch (e) { throw { user: 'The review came back in an unexpected format. Please try again.' }; }
       S.result = r;
     } catch (e) { S.err = e.user || 'Something went wrong. Please try again.'; }
-    S.busy = false; save(); render(); CrypodeUsage.note();
+    S.busy = false; CrypodeLicense.end(); save(); render(); CrypodeUsage.note();
   }
 
   function fail(t) { S.err = t; render(); }
